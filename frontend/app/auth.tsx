@@ -10,11 +10,14 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
+  Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useAuthStore } from '../src/store/authStore';
+
+const { width } = Dimensions.get('window');
 
 const COLORS = {
   primary: '#8B4513',
@@ -49,12 +52,17 @@ export default function AuthScreen() {
       } else {
         await register(email, password, username);
       }
-      router.back();
+      router.replace('/(tabs)');
     } catch (error: any) {
       Alert.alert('Error', error.message || 'Something went wrong');
     } finally {
       setLoading(false);
     }
+  };
+
+  const fillDemoCredentials = () => {
+    setEmail('admin@gmail.com');
+    setPassword('admin');
   };
 
   return (
@@ -66,6 +74,7 @@ export default function AuthScreen() {
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
           <TouchableOpacity
             style={styles.closeButton}
@@ -76,7 +85,7 @@ export default function AuthScreen() {
 
           <View style={styles.logoContainer}>
             <View style={styles.logoCircle}>
-              <Ionicons name="book" size={50} color={COLORS.primary} />
+              <Ionicons name="book" size={40} color={COLORS.primary} />
             </View>
             <Text style={styles.title}>StoryVerse</Text>
             <Text style={styles.subtitle}>
@@ -104,6 +113,7 @@ export default function AuthScreen() {
                   value={username}
                   onChangeText={setUsername}
                   autoCapitalize="none"
+                  autoCorrect={false}
                 />
               </View>
             )}
@@ -123,6 +133,7 @@ export default function AuthScreen() {
                 onChangeText={setEmail}
                 keyboardType="email-address"
                 autoCapitalize="none"
+                autoCorrect={false}
               />
             </View>
 
@@ -140,6 +151,8 @@ export default function AuthScreen() {
                 value={password}
                 onChangeText={setPassword}
                 secureTextEntry={!showPassword}
+                autoCapitalize="none"
+                autoCorrect={false}
               />
               <TouchableOpacity
                 onPress={() => setShowPassword(!showPassword)}
@@ -167,6 +180,16 @@ export default function AuthScreen() {
               )}
             </TouchableOpacity>
 
+            {isLogin && (
+              <TouchableOpacity
+                style={styles.demoButton}
+                onPress={fillDemoCredentials}
+              >
+                <Ionicons name="flash" size={16} color={COLORS.secondary} />
+                <Text style={styles.demoButtonText}>Use Demo Login</Text>
+              </TouchableOpacity>
+            )}
+
             <TouchableOpacity
               style={styles.switchButton}
               onPress={() => setIsLogin(!isLogin)}
@@ -181,6 +204,12 @@ export default function AuthScreen() {
               </Text>
             </TouchableOpacity>
           </View>
+
+          {isLogin && (
+            <View style={styles.demoInfo}>
+              <Text style={styles.demoInfoText}>Demo: admin@gmail.com / admin</Text>
+            </View>
+          )}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -197,50 +226,52 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    padding: 24,
+    padding: 20,
+    paddingBottom: 40,
   },
   closeButton: {
     alignSelf: 'flex-end',
     padding: 8,
+    marginBottom: 10,
   },
   logoContainer: {
     alignItems: 'center',
-    marginTop: 20,
-    marginBottom: 40,
+    marginBottom: 30,
   },
   logoCircle: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
+    width: 80,
+    height: 80,
+    borderRadius: 40,
     backgroundColor: COLORS.cardBg,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 3,
     borderColor: COLORS.primary,
-    marginBottom: 16,
+    marginBottom: 12,
   },
   title: {
-    fontSize: 32,
+    fontSize: 28,
     fontWeight: '700',
     color: COLORS.primary,
-    marginBottom: 8,
+    marginBottom: 6,
   },
   subtitle: {
-    fontSize: 15,
+    fontSize: 14,
     color: COLORS.textLight,
+    textAlign: 'center',
   },
   formContainer: {
     backgroundColor: COLORS.cardBg,
     borderRadius: 16,
-    padding: 24,
+    padding: 20,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
   formTitle: {
-    fontSize: 22,
+    fontSize: 20,
     fontWeight: '700',
     color: COLORS.text,
-    marginBottom: 24,
+    marginBottom: 20,
     textAlign: 'center',
   },
   inputContainer: {
@@ -250,15 +281,16 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: COLORS.border,
-    marginBottom: 16,
+    marginBottom: 14,
     paddingHorizontal: 12,
+    minHeight: 50,
   },
   inputIcon: {
     marginRight: 10,
   },
   input: {
     flex: 1,
-    paddingVertical: 14,
+    paddingVertical: 12,
     fontSize: 16,
     color: COLORS.text,
   },
@@ -268,20 +300,33 @@ const styles = StyleSheet.create({
   submitButton: {
     backgroundColor: COLORS.primary,
     borderRadius: 12,
-    paddingVertical: 16,
+    paddingVertical: 14,
     alignItems: 'center',
-    marginTop: 8,
+    marginTop: 6,
   },
   submitButtonDisabled: {
     opacity: 0.7,
   },
   submitButtonText: {
     color: COLORS.cardBg,
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '600',
   },
+  demoButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 14,
+    padding: 10,
+  },
+  demoButtonText: {
+    color: COLORS.secondary,
+    fontSize: 14,
+    fontWeight: '600',
+    marginLeft: 6,
+  },
   switchButton: {
-    marginTop: 20,
+    marginTop: 16,
     alignItems: 'center',
   },
   switchText: {
@@ -291,5 +336,14 @@ const styles = StyleSheet.create({
   switchTextBold: {
     color: COLORS.primary,
     fontWeight: '600',
+  },
+  demoInfo: {
+    marginTop: 20,
+    alignItems: 'center',
+  },
+  demoInfoText: {
+    fontSize: 12,
+    color: COLORS.textLight,
+    fontStyle: 'italic',
   },
 });

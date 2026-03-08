@@ -46,7 +46,8 @@ export default function RootLayout() {
           name="auth"
           options={{
             headerShown: false,
-            presentation: 'modal',
+            presentation: 'containedModal',
+            animation: 'slide_from_bottom',
           }}
         />
         <Stack.Screen
