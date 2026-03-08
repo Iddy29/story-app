@@ -1,7 +1,7 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { TouchableOpacity, View, StyleSheet } from 'react-native';
+import { TouchableOpacity, View, StyleSheet, Text } from 'react-native';
 import { router } from 'expo-router';
 import { useAuthStore } from '../../src/store/authStore';
 
@@ -36,13 +36,17 @@ export default function TabLayout() {
           backgroundColor: COLORS.cardBg,
           borderTopColor: COLORS.border,
           borderTopWidth: 1,
-          height: 60,
-          paddingBottom: 8,
+          height: 80,
+          paddingBottom: 15,
           paddingTop: 8,
         },
         tabBarLabelStyle: {
           fontSize: 11,
           fontWeight: '600',
+          marginTop: 2,
+        },
+        tabBarIconStyle: {
+          marginBottom: 0,
         },
         headerStyle: {
           backgroundColor: COLORS.background,
@@ -60,7 +64,7 @@ export default function TabLayout() {
           title: 'Stories',
           headerTitle: 'StoryVerse',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="home" size={size} color={color} />
+            <Ionicons name="home" size={24} color={color} />
           ),
         }}
       />
@@ -70,23 +74,24 @@ export default function TabLayout() {
           title: 'Library',
           headerTitle: 'Book Library',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="library" size={size} color={color} />
+            <Ionicons name="library" size={24} color={color} />
           ),
         }}
       />
       <Tabs.Screen
         name="create-placeholder"
         options={{
-          title: 'Create',
+          title: '',
           tabBarButton: () => (
             <TouchableOpacity
-              style={styles.createButton}
+              style={styles.createButtonContainer}
               onPress={handleCreatePress}
               activeOpacity={0.8}
             >
               <View style={styles.createButtonInner}>
-                <Ionicons name="add" size={28} color={COLORS.cardBg} />
+                <Ionicons name="add" size={30} color={COLORS.cardBg} />
               </View>
+              <Text style={styles.createLabel}>Create</Text>
             </TouchableOpacity>
           ),
         }}
@@ -103,7 +108,7 @@ export default function TabLayout() {
           title: 'Profile',
           headerTitle: 'My Profile',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person" size={size} color={color} />
+            <Ionicons name="person" size={24} color={color} />
           ),
         }}
       />
@@ -112,22 +117,29 @@ export default function TabLayout() {
 }
 
 const styles = StyleSheet.create({
-  createButton: {
-    top: -15,
-    justifyContent: 'center',
+  createButtonContainer: {
+    flex: 1,
     alignItems: 'center',
+    justifyContent: 'flex-start',
+    paddingTop: 2,
   },
   createButtonInner: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 50,
+    height: 50,
+    borderRadius: 25,
     backgroundColor: COLORS.primary,
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-    elevation: 8,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.25,
+    shadowRadius: 3,
+    elevation: 5,
+  },
+  createLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.primary,
+    marginTop: 2,
   },
 });
