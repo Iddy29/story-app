@@ -36,14 +36,13 @@ export default function TabLayout() {
           backgroundColor: COLORS.cardBg,
           borderTopColor: COLORS.border,
           borderTopWidth: 1,
-          height: 80,
-          paddingBottom: 15,
+          height: 65,
+          paddingBottom: 8,
           paddingTop: 8,
         },
         tabBarLabelStyle: {
-          fontSize: 11,
+          fontSize: 10,
           fontWeight: '600',
-          marginTop: 2,
         },
         tabBarIconStyle: {
           marginBottom: 0,
@@ -61,20 +60,20 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Stories',
+          title: 'Feed',
           headerTitle: 'StoryVerse',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="home" size={24} color={color} />
+            <Ionicons name="home" size={22} color={color} />
           ),
         }}
       />
       <Tabs.Screen
-        name="library"
+        name="inbox"
         options={{
-          title: 'Library',
-          headerTitle: 'Book Library',
+          title: 'Inbox',
+          headerTitle: 'Inbox',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="library" size={24} color={color} />
+            <Ionicons name="mail" size={22} color={color} />
           ),
         }}
       />
@@ -89,9 +88,8 @@ export default function TabLayout() {
               activeOpacity={0.8}
             >
               <View style={styles.createButtonInner}>
-                <Ionicons name="add" size={30} color={COLORS.cardBg} />
+                <Ionicons name="add" size={28} color={COLORS.cardBg} />
               </View>
-              <Text style={styles.createLabel}>Create</Text>
             </TouchableOpacity>
           ),
         }}
@@ -103,12 +101,22 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="library"
+        options={{
+          title: 'Library',
+          headerTitle: 'Books',
+          tabBarIcon: ({ color, size }) => (
+            <Ionicons name="library" size={22} color={color} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="profile"
         options={{
           title: 'Profile',
           headerTitle: 'My Profile',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person" size={24} color={color} />
+            <Ionicons name="person" size={22} color={color} />
           ),
         }}
       />
@@ -120,8 +128,8 @@ const styles = StyleSheet.create({
   createButtonContainer: {
     flex: 1,
     alignItems: 'center',
-    justifyContent: 'flex-start',
-    paddingTop: 2,
+    justifyContent: 'center',
+    marginTop: -10,
   },
   createButtonInner: {
     width: 50,
@@ -135,11 +143,5 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.25,
     shadowRadius: 3,
     elevation: 5,
-  },
-  createLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: COLORS.primary,
-    marginTop: 2,
   },
 });

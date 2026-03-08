@@ -1,5 +1,6 @@
 import axios from 'axios';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 
 const API_URL = process.env.EXPO_PUBLIC_BACKEND_URL || 'https://story-share-read.preview.emergentagent.com';
 
@@ -10,11 +11,19 @@ const api = axios.create({
   },
 });
 
+// Token management
+let authToken: string | null = null;
+
+export const setAuthToken = (token: string | null) => {
+  authToken = token;
+};
+
+export const getAuthToken = () => authToken;
+
 // Add auth token to requests
-api.interceptors.request.use(async (config) => {
-  const token = await AsyncStorage.getItem('token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+api.interceptors.request.use((config) => {
+  if (authToken) {
+    config.headers.Authorization = `Bearer ${authToken}`;
   }
   return config;
 });
@@ -30,7 +39,17 @@ export interface Story {
   image_base64: string | null;
   caption: string | null;
   likes_count: number;
+  comments_count: number;
   liked_by_user: boolean;
+  created_at: string;
+}
+
+export interface Comment {
+  id: string;
+  user_id: string;
+  username: string;
+  user_avatar: string | null;
+  text: string;
   created_at: string;
 }
 
@@ -42,6 +61,14 @@ export interface Book {
   content: string;
   description: string | null;
   audio_base64: string | null;
+  created_at: string;
+}
+
+export interface User {
+  id: string;
+  email: string;
+  username: string;
+  avatar: string | null;
   created_at: string;
 }
 
@@ -59,6 +86,11 @@ export const apiService = {
 
   getMe: async () => {
     const response = await api.get('/auth/me');
+    return response.data;
+  },
+
+  updateProfile: async (data: { username?: string; avatar?: string }): Promise<User> => {
+    const response = await api.put('/auth/profile', data);
     return response.data;
   },
 
@@ -91,6 +123,28 @@ export const apiService = {
 
   deleteStory: async (storyId: string) => {
     const response = await api.delete(`/stories/${storyId}`);
+    return response.data;
+  },
+
+  // Comments
+  getComments: async (storyId: string): Promise<Comment[]> => {
+    const response = await api.get(`/stories/${storyId}/comments`);
+    return response.data;
+  },
+
+  createComment: async (storyId: string, text: string): Promise<Comment> => {
+    const response = await api.post(`/stories/${storyId}/comments`, { text });
+    return response.data;
+  },
+
+  deleteComment: async (commentId: string) => {
+    const response = await api.delete(`/comments/${commentId}`);
+    return response.data;
+  },
+
+  // Inbox
+  getInbox: async (): Promise<Story[]> => {
+    const response = await api.get('/inbox');
     return response.data;
   },
 

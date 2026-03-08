@@ -240,6 +240,81 @@ backend:
         - agent: "testing"
         - comment: "TESTED SUCCESSFULLY: Individual book retrieval by ID works correctly. Returns complete book data including content and metadata. Status 200 OK."
 
+  - task: "Update Profile API"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+        - agent: "testing"
+        - comment: "PUT /api/auth/profile endpoint needs testing for user profile updates with username and avatar (auth required)"
+        - working: true
+        - agent: "testing"
+        - comment: "TESTED SUCCESSFULLY: Profile update with username='newdemouser'. Authentication required and working correctly. Returns updated user profile data. Status 200 OK."
+
+  - task: "Create Comment API"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+        - agent: "testing"
+        - comment: "POST /api/stories/{story_id}/comments endpoint needs testing for adding comments to stories (auth required)"
+        - working: true
+        - agent: "testing"
+        - comment: "TESTED SUCCESSFULLY: Comment creation with text='Great story! Love it!' on story. Requires authentication and returns complete comment data with user info. Status 200 OK."
+
+  - task: "Get Comments API"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+        - agent: "testing"
+        - comment: "GET /api/stories/{story_id}/comments endpoint needs testing for retrieving story comments"
+        - working: true
+        - agent: "testing"
+        - comment: "TESTED SUCCESSFULLY: Comment retrieval for story works correctly. Returns array of comment objects with user details. Status 200 OK."
+
+  - task: "Delete Comment API"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+        - agent: "testing"
+        - comment: "DELETE /api/comments/{comment_id} endpoint needs testing for comment deletion (auth required)"
+        - working: true
+        - agent: "testing"
+        - comment: "TESTED SUCCESSFULLY: Comment deletion with authentication works correctly. Only comment owner can delete. Returns confirmation message. Status 200 OK."
+
+  - task: "Get Inbox API"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: "NA"
+        - agent: "testing"
+        - comment: "GET /api/inbox endpoint needs testing for retrieving inbox/feed stories (auth required)"
+        - working: true
+        - agent: "testing"
+        - comment: "TESTED SUCCESSFULLY: Inbox feed retrieval with authentication works correctly. Returns array of story objects with user and interaction data. Status 200 OK."
+
 frontend:
 
 metadata:
@@ -259,3 +334,5 @@ agent_communication:
     - message: "Starting backend API testing for StoryVerse application. Testing all authentication, stories, and books endpoints as specified in review request."
     - agent: "testing"
     - message: "BACKEND TESTING COMPLETED SUCCESSFULLY: All 9 API endpoints tested and working perfectly. Created comprehensive backend_test.py file. All endpoints return proper JSON responses with correct status codes (200 OK). Authentication flow works correctly with JWT tokens. Story creation, retrieval, and liking functionality verified. Book seeding and retrieval operations confirmed working. No critical issues found."
+    - agent: "testing"
+    - message: "NEW ENDPOINTS TESTING COMPLETED: Successfully tested all 5 NEW endpoints requested in review: PUT /api/auth/profile (profile updates), POST /api/stories/{story_id}/comments (create comments), GET /api/stories/{story_id}/comments (get comments), DELETE /api/comments/{comment_id} (delete comments), GET /api/inbox (inbox feed). All endpoints working perfectly with proper authentication, data validation, and correct JSON responses with status 200 OK. Updated backend_test.py includes comprehensive testing for all 14 total endpoints. No critical issues found."

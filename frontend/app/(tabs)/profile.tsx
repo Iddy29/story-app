@@ -8,10 +8,16 @@ import {
   FlatList,
   Alert,
   ActivityIndicator,
+  Modal,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
 import { useAuthStore } from '../../src/store/authStore';
 import { apiService, Story } from '../../src/services/api';
 import { StoryCard } from '../../src/components/StoryCard';
@@ -25,12 +31,19 @@ const COLORS = {
   textLight: '#795548',
   border: '#DEB887',
   danger: '#D32F2F',
+  success: '#388E3C',
 };
 
 export default function ProfileScreen() {
-  const { user, isAuthenticated, logout } = useAuthStore();
+  const { user, isAuthenticated, logout, updateUser } = useAuthStore();
   const [myStories, setMyStories] = useState<Story[]>([]);
   const [loading, setLoading] = useState(false);
+  
+  // Edit profile modal
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editUsername, setEditUsername] = useState('');
+  const [editAvatar, setEditAvatar] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const fetchMyStories = async () => {
     if (!user) return;
@@ -82,6 +95,63 @@ export default function ProfileScreen() {
     ]);
   };
 
+  const openEditModal = () => {
+    setEditUsername(user?.username || '');
+    setEditAvatar(user?.avatar || null);
+    setShowEditModal(true);
+  };
+
+  const handlePickAvatar = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('Permission needed', 'Please allow access to your photos');
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.5,
+      base64: true,
+    });
+
+    if (!result.canceled && result.assets[0].base64) {
+      setEditAvatar(result.assets[0].base64);
+    }
+  };
+
+  const handleSaveProfile = async () => {
+    if (!editUsername.trim()) {
+      Alert.alert('Error', 'Username cannot be empty');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const updateData: { username?: string; avatar?: string } = {};
+      
+      if (editUsername !== user?.username) {
+        updateData.username = editUsername.trim();
+      }
+      if (editAvatar !== user?.avatar) {
+        updateData.avatar = editAvatar || undefined;
+      }
+
+      if (Object.keys(updateData).length > 0) {
+        const updatedUser = await apiService.updateProfile(updateData);
+        updateUser(updatedUser);
+        Alert.alert('Success', 'Profile updated successfully');
+      }
+      
+      setShowEditModal(false);
+    } catch (error: any) {
+      Alert.alert('Error', error.response?.data?.detail || 'Failed to update profile');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   if (!isAuthenticated) {
     return (
       <SafeAreaView style={styles.container} edges={['left', 'right']}>
@@ -107,7 +177,7 @@ export default function ProfileScreen() {
 
   const renderHeader = () => (
     <View style={styles.profileHeader}>
-      <View style={styles.avatarContainer}>
+      <TouchableOpacity style={styles.avatarContainer} onPress={openEditModal}>
         {user?.avatar ? (
           <Image
             source={{ uri: `data:image/jpeg;base64,${user.avatar}` }}
@@ -118,7 +188,10 @@ export default function ProfileScreen() {
             <Ionicons name="person" size={50} color={COLORS.textLight} />
           </View>
         )}
-      </View>
+        <View style={styles.editAvatarBadge}>
+          <Ionicons name="pencil" size={14} color={COLORS.cardBg} />
+        </View>
+      </TouchableOpacity>
       <Text style={styles.username}>{user?.username}</Text>
       <Text style={styles.email}>{user?.email}</Text>
 
@@ -130,6 +203,10 @@ export default function ProfileScreen() {
       </View>
 
       <View style={styles.actionsRow}>
+        <TouchableOpacity style={styles.editButton} onPress={openEditModal}>
+          <Ionicons name="create-outline" size={18} color={COLORS.primary} />
+          <Text style={styles.editButtonText}>Edit Profile</Text>
+        </TouchableOpacity>
         <TouchableOpacity
           style={styles.createStoryButton}
           onPress={() => router.push('/create')}
@@ -139,7 +216,6 @@ export default function ProfileScreen() {
         </TouchableOpacity>
         <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
           <Ionicons name="log-out-outline" size={18} color={COLORS.danger} />
-          <Text style={styles.logoutText}>Logout</Text>
         </TouchableOpacity>
       </View>
 
@@ -183,6 +259,73 @@ export default function ProfileScreen() {
           showsVerticalScrollIndicator={false}
         />
       )}
+
+      {/* Edit Profile Modal */}
+      <Modal
+        visible={showEditModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowEditModal(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalContainer}
+        >
+          <View style={styles.editModalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Edit Profile</Text>
+              <TouchableOpacity onPress={() => setShowEditModal(false)}>
+                <Ionicons name="close" size={24} color={COLORS.text} />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView contentContainerStyle={styles.editForm}>
+              <TouchableOpacity style={styles.editAvatarContainer} onPress={handlePickAvatar}>
+                {editAvatar ? (
+                  <Image
+                    source={{ uri: `data:image/jpeg;base64,${editAvatar}` }}
+                    style={styles.editAvatarImage}
+                  />
+                ) : (
+                  <View style={styles.editAvatarPlaceholder}>
+                    <Ionicons name="person" size={50} color={COLORS.textLight} />
+                  </View>
+                )}
+                <View style={styles.changePhotoButton}>
+                  <Ionicons name="camera" size={20} color={COLORS.primary} />
+                  <Text style={styles.changePhotoText}>Change Photo</Text>
+                </View>
+              </TouchableOpacity>
+
+              <View style={styles.inputGroup}>
+                <Text style={styles.inputLabel}>Username</Text>
+                <TextInput
+                  style={styles.input}
+                  value={editUsername}
+                  onChangeText={setEditUsername}
+                  placeholder="Enter username"
+                  placeholderTextColor={COLORS.textLight}
+                />
+              </View>
+
+              <TouchableOpacity
+                style={[styles.saveButton, saving && styles.saveButtonDisabled]}
+                onPress={handleSaveProfile}
+                disabled={saving}
+              >
+                {saving ? (
+                  <ActivityIndicator color={COLORS.cardBg} />
+                ) : (
+                  <>
+                    <Ionicons name="checkmark" size={20} color={COLORS.cardBg} />
+                    <Text style={styles.saveButtonText}>Save Changes</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -244,6 +387,7 @@ const styles = StyleSheet.create({
   },
   avatarContainer: {
     marginBottom: 16,
+    position: 'relative',
   },
   avatar: {
     width: 100,
@@ -259,6 +403,19 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.border,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  editAvatarBadge: {
+    position: 'absolute',
+    bottom: 0,
+    right: 0,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: COLORS.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: COLORS.cardBg,
   },
   username: {
     fontSize: 24,
@@ -290,14 +447,30 @@ const styles = StyleSheet.create({
   },
   actionsRow: {
     flexDirection: 'row',
-    gap: 12,
+    gap: 10,
     marginBottom: 20,
+  },
+  editButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.cardBg,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+  },
+  editButtonText: {
+    color: COLORS.primary,
+    fontSize: 14,
+    fontWeight: '600',
+    marginLeft: 6,
   },
   createStoryButton: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: COLORS.primary,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 20,
   },
@@ -308,20 +481,14 @@ const styles = StyleSheet.create({
     marginLeft: 6,
   },
   logoutButton: {
-    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     backgroundColor: COLORS.cardBg,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 10,
     borderRadius: 20,
     borderWidth: 1,
     borderColor: COLORS.danger,
-  },
-  logoutText: {
-    color: COLORS.danger,
-    fontSize: 14,
-    fontWeight: '600',
-    marginLeft: 6,
   },
   sectionTitle: {
     fontSize: 18,
@@ -358,5 +525,102 @@ const styles = StyleSheet.create({
     color: COLORS.danger,
     fontSize: 13,
     marginLeft: 4,
+  },
+  // Modal styles
+  modalContainer: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+  },
+  editModalContent: {
+    backgroundColor: COLORS.cardBg,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: '80%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  editForm: {
+    padding: 20,
+    alignItems: 'center',
+  },
+  editAvatarContainer: {
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+  editAvatarImage: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    borderWidth: 3,
+    borderColor: COLORS.primary,
+  },
+  editAvatarPlaceholder: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: COLORS.border,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  changePhotoButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 12,
+  },
+  changePhotoText: {
+    color: COLORS.primary,
+    fontSize: 14,
+    fontWeight: '600',
+    marginLeft: 6,
+  },
+  inputGroup: {
+    width: '100%',
+    marginBottom: 20,
+  },
+  inputLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: COLORS.text,
+    marginBottom: 8,
+  },
+  input: {
+    backgroundColor: COLORS.background,
+    borderRadius: 12,
+    padding: 14,
+    fontSize: 16,
+    color: COLORS.text,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  saveButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.primary,
+    paddingVertical: 14,
+    paddingHorizontal: 32,
+    borderRadius: 25,
+    width: '100%',
+  },
+  saveButtonDisabled: {
+    opacity: 0.7,
+  },
+  saveButtonText: {
+    color: COLORS.cardBg,
+    fontSize: 16,
+    fontWeight: '600',
+    marginLeft: 8,
   },
 });

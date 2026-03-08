@@ -6,9 +6,14 @@ import {
   TouchableOpacity,
   Image,
   ActivityIndicator,
+  TextInput,
+  Modal,
+  FlatList,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Story, apiService } from '../services/api';
+import { Story, Comment, apiService } from '../services/api';
 import { useAudioPlayer } from '../hooks/useAudio';
 import { useAuthStore } from '../store/authStore';
 
@@ -33,8 +38,16 @@ export const StoryCard: React.FC<StoryCardProps> = ({ story, onLikeUpdate }) => 
   const { isPlaying, isLoaded, loadAudio, play, pause, stop, position, duration } = useAudioPlayer();
   const [isLiked, setIsLiked] = useState(story.liked_by_user);
   const [likesCount, setLikesCount] = useState(story.likes_count);
+  const [commentsCount, setCommentsCount] = useState(story.comments_count || 0);
   const [isLiking, setIsLiking] = useState(false);
   const [audioLoading, setAudioLoading] = useState(false);
+  
+  // Comments modal
+  const [showComments, setShowComments] = useState(false);
+  const [comments, setComments] = useState<Comment[]>([]);
+  const [loadingComments, setLoadingComments] = useState(false);
+  const [newComment, setNewComment] = useState('');
+  const [postingComment, setPostingComment] = useState(false);
 
   const handleLike = async () => {
     if (!isAuthenticated || isLiking) return;
@@ -67,6 +80,39 @@ export const StoryCard: React.FC<StoryCardProps> = ({ story, onLikeUpdate }) => 
     }
   };
 
+  const loadComments = async () => {
+    setLoadingComments(true);
+    try {
+      const data = await apiService.getComments(story.id);
+      setComments(data);
+    } catch (error) {
+      console.error('Error loading comments:', error);
+    } finally {
+      setLoadingComments(false);
+    }
+  };
+
+  const handleOpenComments = () => {
+    setShowComments(true);
+    loadComments();
+  };
+
+  const handlePostComment = async () => {
+    if (!newComment.trim() || postingComment) return;
+    
+    setPostingComment(true);
+    try {
+      const comment = await apiService.createComment(story.id, newComment.trim());
+      setComments([comment, ...comments]);
+      setCommentsCount(commentsCount + 1);
+      setNewComment('');
+    } catch (error) {
+      console.error('Error posting comment:', error);
+    } finally {
+      setPostingComment(false);
+    }
+  };
+
   const formatTime = (ms: number) => {
     const seconds = Math.floor(ms / 1000);
     const mins = Math.floor(seconds / 60);
@@ -95,6 +141,26 @@ export const StoryCard: React.FC<StoryCardProps> = ({ story, onLikeUpdate }) => 
       default: return 'document';
     }
   };
+
+  const renderComment = ({ item }: { item: Comment }) => (
+    <View style={styles.commentItem}>
+      {item.user_avatar ? (
+        <Image
+          source={{ uri: `data:image/jpeg;base64,${item.user_avatar}` }}
+          style={styles.commentAvatar}
+        />
+      ) : (
+        <View style={styles.commentAvatarPlaceholder}>
+          <Ionicons name="person" size={14} color={COLORS.textLight} />
+        </View>
+      )}
+      <View style={styles.commentContent}>
+        <Text style={styles.commentUsername}>{item.username}</Text>
+        <Text style={styles.commentText}>{item.text}</Text>
+        <Text style={styles.commentTime}>{formatDate(item.created_at)}</Text>
+      </View>
+    </View>
+  );
 
   return (
     <View style={styles.card}>
@@ -187,14 +253,82 @@ export const StoryCard: React.FC<StoryCardProps> = ({ story, onLikeUpdate }) => 
         >
           <Ionicons
             name={isLiked ? 'heart' : 'heart-outline'}
-            size={22}
+            size={24}
             color={isLiked ? '#E91E63' : COLORS.textLight}
           />
           <Text style={[styles.actionText, isLiked && styles.likedText]}>
             {likesCount}
           </Text>
         </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.actionButton}
+          onPress={handleOpenComments}
+        >
+          <Ionicons name="chatbubble-outline" size={22} color={COLORS.textLight} />
+          <Text style={styles.actionText}>{commentsCount}</Text>
+        </TouchableOpacity>
       </View>
+
+      {/* Comments Modal */}
+      <Modal
+        visible={showComments}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowComments(false)}
+      >
+        <KeyboardAvoidingView 
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalContainer}
+        >
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>Comments</Text>
+              <TouchableOpacity onPress={() => setShowComments(false)}>
+                <Ionicons name="close" size={24} color={COLORS.text} />
+              </TouchableOpacity>
+            </View>
+
+            {loadingComments ? (
+              <ActivityIndicator size="large" color={COLORS.primary} style={styles.loader} />
+            ) : (
+              <FlatList
+                data={comments}
+                keyExtractor={(item) => item.id}
+                renderItem={renderComment}
+                ListEmptyComponent={
+                  <Text style={styles.noComments}>No comments yet. Be the first!</Text>
+                }
+                contentContainerStyle={styles.commentsList}
+              />
+            )}
+
+            {isAuthenticated && (
+              <View style={styles.commentInputContainer}>
+                <TextInput
+                  style={styles.commentInput}
+                  placeholder="Write a comment..."
+                  placeholderTextColor={COLORS.textLight}
+                  value={newComment}
+                  onChangeText={setNewComment}
+                  multiline
+                />
+                <TouchableOpacity
+                  style={[styles.sendButton, !newComment.trim() && styles.sendButtonDisabled]}
+                  onPress={handlePostComment}
+                  disabled={!newComment.trim() || postingComment}
+                >
+                  {postingComment ? (
+                    <ActivityIndicator size="small" color={COLORS.cardBg} />
+                  ) : (
+                    <Ionicons name="send" size={20} color={COLORS.cardBg} />
+                  )}
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </View>
   );
 };
@@ -323,6 +457,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
     paddingTop: 12,
+    gap: 24,
   },
   actionButton: {
     flexDirection: 'row',
@@ -335,5 +470,113 @@ const styles = StyleSheet.create({
   },
   likedText: {
     color: '#E91E63',
+  },
+  // Modal styles
+  modalContainer: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.5)',
+  },
+  modalContent: {
+    backgroundColor: COLORS.cardBg,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    maxHeight: '70%',
+    minHeight: '50%',
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: COLORS.text,
+  },
+  loader: {
+    marginTop: 40,
+  },
+  commentsList: {
+    padding: 16,
+  },
+  noComments: {
+    textAlign: 'center',
+    color: COLORS.textLight,
+    marginTop: 40,
+  },
+  commentItem: {
+    flexDirection: 'row',
+    marginBottom: 16,
+  },
+  commentAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    marginRight: 10,
+  },
+  commentAvatarPlaceholder: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: COLORS.border,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 10,
+  },
+  commentContent: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+    borderRadius: 12,
+    padding: 10,
+  },
+  commentUsername: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: COLORS.text,
+    marginBottom: 2,
+  },
+  commentText: {
+    fontSize: 14,
+    color: COLORS.text,
+    lineHeight: 20,
+  },
+  commentTime: {
+    fontSize: 11,
+    color: COLORS.textLight,
+    marginTop: 4,
+  },
+  commentInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    backgroundColor: COLORS.cardBg,
+  },
+  commentInput: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    fontSize: 14,
+    color: COLORS.text,
+    maxHeight: 100,
+  },
+  sendButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: COLORS.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 10,
+  },
+  sendButtonDisabled: {
+    opacity: 0.5,
   },
 });

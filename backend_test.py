@@ -19,6 +19,7 @@ class StoryVerseAPITester:
         self.user_id = None
         self.story_id = None
         self.book_id = None
+        self.comment_id = None
         
     def log_test(self, test_name, success, message, response_data=None):
         """Log test results"""
@@ -41,9 +42,9 @@ class StoryVerseAPITester:
         
         # Test data as specified in review request
         test_data = {
-            "email": "test@example.com",
-            "password": "test123",
-            "username": "testuser"
+            "email": "demo@example.com",
+            "password": "demo123",
+            "username": "demouser"
         }
         
         try:
@@ -98,8 +99,8 @@ class StoryVerseAPITester:
         print("\n🧪 Testing User Login...")
         
         login_data = {
-            "email": "test@example.com", 
-            "password": "test123"
+            "email": "demo@example.com", 
+            "password": "demo123"
         }
         
         try:
@@ -187,11 +188,11 @@ class StoryVerseAPITester:
             "Authorization": f"Bearer {self.auth_token}"
         }
         
-        # Test data as specified in review request
+        # Test data as specified in review request  
         story_data = {
             "story_type": "text",
-            "content": "This is my first story!",
-            "caption": "Hello World"
+            "content": "Hello everyone! This is my first story on StoryVerse!",
+            "caption": "My First Post"
         }
         
         try:
@@ -391,19 +392,264 @@ class StoryVerseAPITester:
         except requests.exceptions.RequestException as e:
             self.log_test("Get Single Book", False, f"Request failed: {str(e)}")
     
+    def test_update_profile(self):
+        """Test PUT /api/auth/profile"""
+        print("\n🧪 Testing Update Profile...")
+        
+        if not self.auth_token:
+            self.log_test("Update Profile", False, "No auth token available")
+            return
+            
+        auth_headers = {
+            **HEADERS,
+            "Authorization": f"Bearer {self.auth_token}"
+        }
+        
+        # Test data as specified in review request
+        profile_data = {
+            "username": "newdemouser"
+        }
+        
+        try:
+            response = requests.put(f"{BASE_URL}/auth/profile", 
+                                  json=profile_data, 
+                                  headers=auth_headers,
+                                  timeout=10)
+            
+            if response.status_code == 200:
+                data = response.json()
+                required_fields = ["id", "email", "username", "created_at"]
+                if all(field in data for field in required_fields):
+                    self.log_test("Update Profile", True, 
+                                f"Profile updated successfully, new username: {data['username']}",
+                                {"status_code": response.status_code, "new_username": data["username"]})
+                else:
+                    self.log_test("Update Profile", False, 
+                                "Profile response missing required fields",
+                                {"status_code": response.status_code, "response": data})
+            elif response.status_code == 400:
+                self.log_test("Update Profile", False, 
+                            "Bad request - username may be taken",
+                            {"status_code": response.status_code})
+            elif response.status_code == 401:
+                self.log_test("Update Profile", False, 
+                            "Authentication failed",
+                            {"status_code": response.status_code})
+            else:
+                self.log_test("Update Profile", False, 
+                            f"Unexpected status code: {response.status_code}",
+                            {"status_code": response.status_code, "response": response.text})
+                
+        except requests.exceptions.RequestException as e:
+            self.log_test("Update Profile", False, f"Request failed: {str(e)}")
+    
+    def test_create_comment(self):
+        """Test POST /api/stories/{story_id}/comments"""
+        print("\n🧪 Testing Create Comment...")
+        
+        if not self.auth_token:
+            self.log_test("Create Comment", False, "No auth token available")
+            return
+            
+        if not self.story_id:
+            self.log_test("Create Comment", False, "No story ID available")
+            return
+            
+        auth_headers = {
+            **HEADERS,
+            "Authorization": f"Bearer {self.auth_token}"
+        }
+        
+        # Test data as specified in review request
+        comment_data = {
+            "text": "Great story! Love it!"
+        }
+        
+        try:
+            response = requests.post(f"{BASE_URL}/stories/{self.story_id}/comments", 
+                                   json=comment_data, 
+                                   headers=auth_headers,
+                                   timeout=10)
+            
+            if response.status_code == 200:
+                data = response.json()
+                required_fields = ["id", "user_id", "username", "text", "created_at"]
+                if all(field in data for field in required_fields):
+                    self.comment_id = data["id"]
+                    self.log_test("Create Comment", True, 
+                                f"Comment created successfully: {data['text']}",
+                                {"status_code": response.status_code, "comment_id": self.comment_id})
+                else:
+                    self.log_test("Create Comment", False, 
+                                "Comment response missing required fields",
+                                {"status_code": response.status_code, "response": data})
+            elif response.status_code == 404:
+                self.log_test("Create Comment", False, 
+                            "Story not found",
+                            {"status_code": response.status_code})
+            elif response.status_code == 401:
+                self.log_test("Create Comment", False, 
+                            "Authentication failed",
+                            {"status_code": response.status_code})
+            else:
+                self.log_test("Create Comment", False, 
+                            f"Unexpected status code: {response.status_code}",
+                            {"status_code": response.status_code, "response": response.text})
+                
+        except requests.exceptions.RequestException as e:
+            self.log_test("Create Comment", False, f"Request failed: {str(e)}")
+    
+    def test_get_comments(self):
+        """Test GET /api/stories/{story_id}/comments"""
+        print("\n🧪 Testing Get Comments...")
+        
+        if not self.story_id:
+            self.log_test("Get Comments", False, "No story ID available")
+            return
+            
+        try:
+            response = requests.get(f"{BASE_URL}/stories/{self.story_id}/comments", 
+                                  headers=HEADERS,
+                                  timeout=10)
+            
+            if response.status_code == 200:
+                data = response.json()
+                if isinstance(data, list):
+                    self.log_test("Get Comments", True, 
+                                f"Retrieved {len(data)} comments successfully",
+                                {"status_code": response.status_code, "comment_count": len(data)})
+                else:
+                    self.log_test("Get Comments", False, 
+                                "Expected array of comments",
+                                {"status_code": response.status_code, "response_type": type(data)})
+            elif response.status_code == 404:
+                self.log_test("Get Comments", False, 
+                            "Story not found",
+                            {"status_code": response.status_code})
+            else:
+                self.log_test("Get Comments", False, 
+                            f"Unexpected status code: {response.status_code}",
+                            {"status_code": response.status_code, "response": response.text})
+                
+        except requests.exceptions.RequestException as e:
+            self.log_test("Get Comments", False, f"Request failed: {str(e)}")
+    
+    def test_delete_comment(self):
+        """Test DELETE /api/comments/{comment_id}"""
+        print("\n🧪 Testing Delete Comment...")
+        
+        if not self.auth_token:
+            self.log_test("Delete Comment", False, "No auth token available")
+            return
+            
+        if not self.comment_id:
+            self.log_test("Delete Comment", False, "No comment ID available")
+            return
+            
+        auth_headers = {
+            **HEADERS,
+            "Authorization": f"Bearer {self.auth_token}"
+        }
+        
+        try:
+            response = requests.delete(f"{BASE_URL}/comments/{self.comment_id}", 
+                                     headers=auth_headers,
+                                     timeout=10)
+            
+            if response.status_code == 200:
+                data = response.json()
+                if "message" in data:
+                    self.log_test("Delete Comment", True, 
+                                f"Comment deleted: {data['message']}",
+                                {"status_code": response.status_code})
+                else:
+                    self.log_test("Delete Comment", False, 
+                                "Delete response missing message",
+                                {"status_code": response.status_code, "response": data})
+            elif response.status_code == 404:
+                self.log_test("Delete Comment", False, 
+                            "Comment not found",
+                            {"status_code": response.status_code})
+            elif response.status_code == 401:
+                self.log_test("Delete Comment", False, 
+                            "Authentication failed",
+                            {"status_code": response.status_code})
+            elif response.status_code == 403:
+                self.log_test("Delete Comment", False, 
+                            "Not authorized to delete this comment",
+                            {"status_code": response.status_code})
+            else:
+                self.log_test("Delete Comment", False, 
+                            f"Unexpected status code: {response.status_code}",
+                            {"status_code": response.status_code, "response": response.text})
+                
+        except requests.exceptions.RequestException as e:
+            self.log_test("Delete Comment", False, f"Request failed: {str(e)}")
+    
+    def test_inbox(self):
+        """Test GET /api/inbox"""
+        print("\n🧪 Testing Inbox...")
+        
+        if not self.auth_token:
+            self.log_test("Inbox", False, "No auth token available")
+            return
+            
+        auth_headers = {
+            **HEADERS,
+            "Authorization": f"Bearer {self.auth_token}"
+        }
+        
+        try:
+            response = requests.get(f"{BASE_URL}/inbox", 
+                                  headers=auth_headers,
+                                  timeout=10)
+            
+            if response.status_code == 200:
+                data = response.json()
+                if isinstance(data, list):
+                    self.log_test("Inbox", True, 
+                                f"Retrieved {len(data)} inbox stories successfully",
+                                {"status_code": response.status_code, "inbox_story_count": len(data)})
+                else:
+                    self.log_test("Inbox", False, 
+                                "Expected array of stories",
+                                {"status_code": response.status_code, "response_type": type(data)})
+            elif response.status_code == 401:
+                self.log_test("Inbox", False, 
+                            "Authentication failed",
+                            {"status_code": response.status_code})
+            else:
+                self.log_test("Inbox", False, 
+                            f"Unexpected status code: {response.status_code}",
+                            {"status_code": response.status_code, "response": response.text})
+                
+        except requests.exceptions.RequestException as e:
+            self.log_test("Inbox", False, f"Request failed: {str(e)}")
+    
     def run_all_tests(self):
         """Run all API tests in sequence"""
-        print(f"🚀 Starting StoryVerse API Testing")
+        print(f"🚀 Starting StoryVerse API Testing - NEW Endpoints Focus")
         print(f"📡 Base URL: {BASE_URL}")
         print("="*60)
         
-        # Run tests in order specified in review request
+        # Run original tests first
         self.test_user_registration()
         self.test_user_login()
         self.test_get_current_user()
         self.test_create_story()
         self.test_get_all_stories()
         self.test_like_story()
+        
+        # NEW ENDPOINTS TESTING
+        print("\n🆕 TESTING NEW ENDPOINTS FROM REVIEW REQUEST")
+        print("="*60)
+        self.test_update_profile()
+        self.test_create_comment()
+        self.test_get_comments()
+        self.test_delete_comment()
+        self.test_inbox()
+        
+        # Keep books tests for completeness
         self.test_seed_books()
         self.test_get_all_books()
         self.test_get_single_book()

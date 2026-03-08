@@ -86,6 +86,17 @@ class StoryCreate(BaseModel):
     image_base64: Optional[str] = None  # For image stories
     caption: Optional[str] = None  # Optional caption
 
+class CommentCreate(BaseModel):
+    text: str
+
+class CommentResponse(BaseModel):
+    id: str
+    user_id: str
+    username: str
+    user_avatar: Optional[str] = None
+    text: str
+    created_at: datetime
+
 class StoryResponse(BaseModel):
     id: str
     user_id: str
@@ -97,8 +108,13 @@ class StoryResponse(BaseModel):
     image_base64: Optional[str] = None
     caption: Optional[str] = None
     likes_count: int = 0
+    comments_count: int = 0
     liked_by_user: bool = False
     created_at: datetime
+
+class ProfileUpdate(BaseModel):
+    username: Optional[str] = None
+    avatar: Optional[str] = None
 
 class BookCreate(BaseModel):
     title: str
@@ -236,17 +252,30 @@ async def get_me(current_user: dict = Depends(get_current_user)):
 
 @api_router.put("/auth/profile")
 async def update_profile(
-    avatar_base64: Optional[str] = None,
+    profile_data: ProfileUpdate,
     current_user: dict = Depends(get_current_user)
 ):
     update_data = {}
-    if avatar_base64:
-        update_data["avatar"] = avatar_base64
+    if profile_data.avatar:
+        update_data["avatar"] = profile_data.avatar
+    if profile_data.username:
+        # Check if username is taken by another user
+        existing = await db.users.find_one({"username": profile_data.username, "id": {"$ne": current_user["id"]}})
+        if existing:
+            raise HTTPException(status_code=400, detail="Username already taken")
+        update_data["username"] = profile_data.username
     
     if update_data:
         await db.users.update_one({"id": current_user["id"]}, {"$set": update_data})
     
-    return {"message": "Profile updated successfully"}
+    updated_user = await db.users.find_one({"id": current_user["id"]})
+    return UserResponse(
+        id=updated_user["id"],
+        email=updated_user["email"],
+        username=updated_user["username"],
+        avatar=updated_user.get("avatar"),
+        created_at=updated_user["created_at"]
+    )
 
 # ==================== STORIES ENDPOINTS ====================
 
@@ -296,6 +325,8 @@ async def get_stories(current_user: Optional[dict] = Depends(get_optional_user))
         if current_user:
             liked_by_user = current_user["id"] in story.get("likes", [])
         
+        comments_count = await db.comments.count_documents({"story_id": story["id"]})
+        
         response.append(StoryResponse(
             id=story["id"],
             user_id=story["user_id"],
@@ -307,6 +338,7 @@ async def get_stories(current_user: Optional[dict] = Depends(get_optional_user))
             image_base64=story.get("image_base64"),
             caption=story.get("caption"),
             likes_count=len(story.get("likes", [])),
+            comments_count=comments_count,
             liked_by_user=liked_by_user,
             created_at=story["created_at"]
         ))
@@ -374,7 +406,104 @@ async def delete_story(story_id: str, current_user: dict = Depends(get_current_u
         raise HTTPException(status_code=403, detail="Not authorized to delete this story")
     
     await db.stories.delete_one({"id": story_id})
+    await db.comments.delete_many({"story_id": story_id})
     return {"message": "Story deleted successfully"}
+
+# ==================== COMMENTS ENDPOINTS ====================
+
+@api_router.post("/stories/{story_id}/comments", response_model=CommentResponse)
+async def create_comment(story_id: str, comment_data: CommentCreate, current_user: dict = Depends(get_current_user)):
+    story = await db.stories.find_one({"id": story_id})
+    if not story:
+        raise HTTPException(status_code=404, detail="Story not found")
+    
+    comment_id = str(uuid.uuid4())
+    comment_doc = {
+        "id": comment_id,
+        "story_id": story_id,
+        "user_id": current_user["id"],
+        "text": comment_data.text,
+        "created_at": datetime.utcnow()
+    }
+    await db.comments.insert_one(comment_doc)
+    
+    return CommentResponse(
+        id=comment_id,
+        user_id=current_user["id"],
+        username=current_user["username"],
+        user_avatar=current_user.get("avatar"),
+        text=comment_data.text,
+        created_at=comment_doc["created_at"]
+    )
+
+@api_router.get("/stories/{story_id}/comments", response_model=List[CommentResponse])
+async def get_comments(story_id: str):
+    story = await db.stories.find_one({"id": story_id})
+    if not story:
+        raise HTTPException(status_code=404, detail="Story not found")
+    
+    comments = await db.comments.find({"story_id": story_id}).sort("created_at", -1).to_list(100)
+    
+    response = []
+    for comment in comments:
+        user = await db.users.find_one({"id": comment["user_id"]})
+        if user:
+            response.append(CommentResponse(
+                id=comment["id"],
+                user_id=comment["user_id"],
+                username=user["username"],
+                user_avatar=user.get("avatar"),
+                text=comment["text"],
+                created_at=comment["created_at"]
+            ))
+    
+    return response
+
+@api_router.delete("/comments/{comment_id}")
+async def delete_comment(comment_id: str, current_user: dict = Depends(get_current_user)):
+    comment = await db.comments.find_one({"id": comment_id})
+    if not comment:
+        raise HTTPException(status_code=404, detail="Comment not found")
+    
+    if comment["user_id"] != current_user["id"]:
+        raise HTTPException(status_code=403, detail="Not authorized to delete this comment")
+    
+    await db.comments.delete_one({"id": comment_id})
+    return {"message": "Comment deleted successfully"}
+
+# ==================== INBOX ENDPOINTS ====================
+
+@api_router.get("/inbox")
+async def get_inbox(current_user: dict = Depends(get_current_user)):
+    """Get stories from all users for the inbox/feed"""
+    stories = await db.stories.find().sort("created_at", -1).to_list(50)
+    
+    response = []
+    for story in stories:
+        user = await db.users.find_one({"id": story["user_id"]})
+        if not user:
+            continue
+        
+        comments_count = await db.comments.count_documents({"story_id": story["id"]})
+        liked_by_user = current_user["id"] in story.get("likes", [])
+        
+        response.append({
+            "id": story["id"],
+            "user_id": story["user_id"],
+            "username": user["username"],
+            "user_avatar": user.get("avatar"),
+            "story_type": story["story_type"],
+            "content": story.get("content"),
+            "audio_base64": story.get("audio_base64"),
+            "image_base64": story.get("image_base64"),
+            "caption": story.get("caption"),
+            "likes_count": len(story.get("likes", [])),
+            "comments_count": comments_count,
+            "liked_by_user": liked_by_user,
+            "created_at": story["created_at"]
+        })
+    
+    return response
 
 # ==================== BOOKS ENDPOINTS ====================
 
